@@ -25,7 +25,7 @@ func main() {
 	// アセンブリの前半部分を出力
 	fmt.Println(".intel_syntax noprefix")
 	fmt.Println(".globl main")
-	fmt.Println("main:")
+	fmt.Println(".main:")
 
 	compiler.Compile(node)
 
