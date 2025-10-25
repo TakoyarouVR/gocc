@@ -1,4 +1,4 @@
-package internal
+package compiler
 
 type NodeKind int
 
@@ -18,15 +18,15 @@ type Node struct {
 	val  int
 }
 
-func NewNode(kind NodeKind, lhs *Node, rhs *Node) *Node {
+func newNode(kind NodeKind, lhs *Node, rhs *Node) *Node {
 	n := new(Node)
 	n.kind = kind
 	n.lhs = lhs
-	n.rhs = lhs
+	n.rhs = rhs
 	return n
 }
 
-func NewNodeNum(val int) *Node {
+func newNodeNum(val int) *Node {
 	n := new(Node)
 	n.kind = ND_NUM
 	n.val = val

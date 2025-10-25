@@ -1,4 +1,4 @@
-package internal
+package compiler
 
 type TokenKind int
 
@@ -15,10 +15,10 @@ type Token struct {
 	chr  string
 }
 
-func NewToken(kind TokenKind, next *Token, chr string) *Token {
+func newToken(kind TokenKind, cur *Token, chr string) *Token {
 	t := new(Token)
 	t.kind = kind
-	t.next = next
 	t.chr = chr
+	cur.next = t
 	return t
 }
