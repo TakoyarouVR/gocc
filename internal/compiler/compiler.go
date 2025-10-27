@@ -1,32 +1,52 @@
 package compiler
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/TakoyarouVR/gocc/internal/logger"
+)
 
 func Compile(node *Node) {
 	if node.kind == ND_NUM {
-		fmt.Printf("  push %d\n", node.val)
+		logger.Logln(fmt.Sprintf("  push %d", node.val))
 		return
 	}
 
 	Compile(node.lhs)
 	Compile(node.rhs)
 
-	fmt.Println("  pop rdi")
-	fmt.Println("  pop rax")
+	logger.Logln("  pop rdi")
+	logger.Logln("  pop rax")
 
 	switch node.kind {
 	case ND_ADD:
-		fmt.Println("  add rax, rdi")
+		logger.Logln("  add rax, rdi")
 	case ND_SUB:
-		fmt.Println("  sub rax, rdi")
+		logger.Logln("  sub rax, rdi")
 	case ND_MUL:
-		fmt.Println("  imul rax, rdi")
+		logger.Logln("  imul rax, rdi")
 	case ND_DIV:
-		fmt.Println("  cqo")
-		fmt.Println("  idiv rdi")
+		logger.Logln("  cqo")
+		logger.Logln("  idiv rdi")
+	case ND_EQ:
+		logger.Logln("  cmp rax, rdi")
+		logger.Logln("  sete al")
+		logger.Logln("  movzx rax, al")
+	case ND_NEQ:
+		logger.Logln("  cmp rax, rdi")
+		logger.Logln("  setne al")
+		logger.Logln("  movzx rax, al")
+	case ND_LT:
+		logger.Logln("  cmp rax, rdi")
+		logger.Logln("  setl al")
+		logger.Logln("  movzx rax, al")
+	case ND_LTE:
+		logger.Logln("  cmp rax, rdi")
+		logger.Logln("  setle al")
+		logger.Logln("  movzx rax, al")
 	default:
 		panic("Unexpected node kind")
 	}
 
-	fmt.Println("  push rax")
+	logger.Logln("  push rax")
 }

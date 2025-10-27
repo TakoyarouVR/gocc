@@ -1,18 +1,23 @@
 package compiler
 
 import (
-	"slices"
+	"log"
 	"strconv"
 	"unicode"
 )
 
 type Tokenizer struct {
 	token *Token
-	idx   int
 }
 
 func (t *Tokenizer) Tokenize(content string) {
 	reserved := []string{
+		"==",
+		"!=",
+		"<=",
+		">=",
+		"<",
+		">",
 		"+",
 		"-",
 		"*",
@@ -25,30 +30,36 @@ func (t *Tokenizer) Tokenize(content string) {
 	i := 0
 	for {
 		if i == len(content) {
+			i += 1
 			break
 		}
-		c := string(content[i])
+
 		//unicode.IsDigitの引数の型はrune
 		r := rune(content[i])
-		i += 1
-
-		//空文字
-		if c == " " {
-			continue
-		}
-
-		if slices.Contains(reserved, c) {
-			cur = newToken(TK_RESERVED, cur, c)
-			continue
-		}
 		//数
 		if unicode.IsDigit(r) {
-			cur = newToken(TK_NUM, cur, c)
-			cur.val, _ = strconv.Atoi(c)
+			cur = newToken(TK_NUM, cur, "")
+			cur.val, _ = strconv.Atoi(string(r))
+			i += 1
 			continue
 		}
 
-		panic("Cannot be tokenized")
+		if content[i] == ' ' {
+			i += 1
+			continue
+		}
+
+		for _, j := range reserved {
+			if len(content) < i+len(j) {
+				continue
+			}
+			chr := content[i : i+len(j)]
+			if chr == j {
+				cur = newToken(TK_RESERVED, cur, chr)
+				i += len(chr)
+				break
+			}
+		}
 	}
 
 	newToken(TK_EOF, cur, "")
@@ -66,7 +77,7 @@ func (t *Tokenizer) consume(op string) bool {
 
 func (t *Tokenizer) expectNumber() int {
 	if t.token.kind != TK_NUM {
-		panic("Error! Not a number!")
+		log.Fatal("Error! Not a number!")
 	}
 	val := t.token.val
 	t.token = t.token.next
@@ -75,7 +86,7 @@ func (t *Tokenizer) expectNumber() int {
 
 func (t *Tokenizer) expect(op string) {
 	if t.token.chr != op || t.token.kind != TK_RESERVED {
-		panic("Unexpected Token when calling expect")
+		log.Fatal("Unexpected Token when calling expect")
 	}
 	t.token = t.token.next
 }
@@ -85,16 +96,8 @@ func (t *Tokenizer) atEof() bool {
 }
 
 func (t *Tokenizer) Expr() *Node {
-	n := t.mul()
-	for {
-		if t.consume("+") {
-			n = newNode(ND_ADD, n, t.mul())
-		} else if t.consume("-") {
-			n = newNode(ND_SUB, n, t.mul())
-		} else {
-			return n
-		}
-	}
+	n := t.eq()
+	return n
 }
 
 func (t *Tokenizer) primary() *Node {
@@ -124,8 +127,51 @@ func (t *Tokenizer) mul() *Node {
 	for {
 		if t.consume("*") {
 			n = newNode(ND_MUL, n, t.unary())
-		} else if t.consume(("/")) {
+		} else if t.consume("/") {
 			n = newNode(ND_DIV, n, t.unary())
+		} else {
+			return n
+		}
+	}
+}
+
+func (t *Tokenizer) eq() *Node {
+	n := t.rel()
+	for {
+		if t.consume("==") {
+			n = newNode(ND_EQ, n, t.rel())
+		} else if t.consume("!=") {
+			n = newNode(ND_NEQ, n, t.rel())
+		} else {
+			return n
+		}
+	}
+}
+
+func (t *Tokenizer) rel() *Node {
+	n := t.add()
+	for {
+		if t.consume("<") {
+			n = newNode(ND_LT, n, t.add())
+		} else if t.consume("<=") {
+			n = newNode(ND_LTE, n, t.add())
+		} else if t.consume(">") {
+			n = newNode(ND_LT, t.add(), n)
+		} else if t.consume(">=") {
+			n = newNode(ND_LTE, t.add(), n)
+		} else {
+			return n
+		}
+	}
+}
+
+func (t *Tokenizer) add() *Node {
+	n := t.mul()
+	for {
+		if t.consume("+") {
+			n = newNode(ND_ADD, n, t.mul())
+		} else if t.consume("-") {
+			n = newNode(ND_SUB, n, t.mul())
 		} else {
 			return n
 		}

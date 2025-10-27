@@ -2,19 +2,22 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"os"
+	"strings"
 
 	"github.com/TakoyarouVR/gocc/internal/compiler"
+	"github.com/TakoyarouVR/gocc/internal/logger"
 )
 
 func main() {
 	if len(os.Args) != 2 {
-		panic("Invalid arg num")
+		log.Fatal("Invalid arg num")
 	}
 
 	bytes, err := os.ReadFile(os.Args[1])
 	if err != nil {
-		panic(err)
+		log.Fatal(err)
 	}
 	code := string(bytes)
 
@@ -23,14 +26,17 @@ func main() {
 	node := tokenizer.Expr()
 
 	// アセンブリの前半部分を出力
-	fmt.Println(".intel_syntax noprefix")
-	fmt.Println(".globl main")
-	fmt.Println(".main:")
-
+	logger.Logln(".intel_syntax noprefix")
+	logger.Logln(".globl main")
+	logger.Logln("main:")
 	compiler.Compile(node)
 
 	// スタックトップに式全体の値が残っているはずなので
 	// それをRAXにロードして関数からの返り値とする
-	fmt.Println("  pop rax")
-	fmt.Println("  ret")
+	logger.Logln("  pop rax")
+	logger.Logln("  ret")
+
+	f := strings.Split(os.Args[1], "\\")
+	name := fmt.Sprintf("output/%v.s", f[len(f)-1])
+	logger.Save(name)
 }
