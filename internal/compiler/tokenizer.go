@@ -8,6 +8,11 @@ import (
 
 func Tokenize(content string) *Token {
 	RETURN := "return"
+	IF := "if"
+	ELSE := "else"
+	FOR := "for"
+	WHILE := "while"
+
 	reserved := []string{
 		"==",
 		"!=",
@@ -23,6 +28,8 @@ func Tokenize(content string) *Token {
 		")",
 		"=",
 		";",
+		"{",
+		"}",
 	}
 	head := new(Token)
 	cur := head
@@ -37,9 +44,17 @@ func Tokenize(content string) *Token {
 		r := rune(content[i])
 		//数
 		if unicode.IsDigit(r) {
-			cur = newToken(TK_NUM, cur, "")
-			cur.val, _ = strconv.Atoi(string(r))
-			i += 1
+			k := 2
+			for {
+				if contains_non_digit(content[i : i+k]) {
+					cur = newToken(TK_NUM, cur, "")
+					cur.val, _ = strconv.Atoi(string(content[i : i+k-1]))
+					i += (k - 1)
+					break
+				} else {
+					k += 1
+				}
+			}
 			continue
 		}
 
@@ -59,7 +74,39 @@ func Tokenize(content string) *Token {
 			if content[i:i+len(RETURN)] == RETURN && contains_token_letter(content[i+len(RETURN)]) {
 				cur = newToken(TK_RETURN, cur, RETURN)
 				i += len(RETURN)
-				break
+				continue
+			}
+		}
+
+		if i+len(IF) < len(content) {
+			if content[i:i+len(IF)] == IF {
+				cur = newToken(TK_IF, cur, IF)
+				i += len(IF)
+				continue
+			}
+		}
+
+		if i+len(ELSE) < len(content) {
+			if content[i:i+len(ELSE)] == ELSE {
+				cur = newToken(TK_ELSE, cur, ELSE)
+				i += len(ELSE)
+				continue
+			}
+		}
+
+		if i+len(WHILE) < len(content) {
+			if content[i:i+len(WHILE)] == WHILE {
+				cur = newToken(TK_WHILE, cur, WHILE)
+				i += len(WHILE)
+				continue
+			}
+		}
+
+		if i+len(FOR) < len(content) {
+			if content[i:i+len(FOR)] == FOR {
+				cur = newToken(TK_FOR, cur, FOR)
+				i += len(FOR)
+				continue
 			}
 		}
 
@@ -108,4 +155,12 @@ func contains_token_letter(c byte) bool {
 		('A' <= c && c <= 'Z') ||
 		('0' <= c && c <= '9') ||
 		(c == '_')
+}
+
+func contains_non_digit(num string) bool {
+	flag := false
+	for _, s := range num {
+		flag = flag || !('0' <= s && s <= '9')
+	}
+	return flag
 }

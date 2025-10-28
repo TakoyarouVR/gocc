@@ -7,6 +7,10 @@ const (
 	TK_NUM
 	TK_IDENT
 	TK_RETURN
+	TK_IF
+	TK_ELSE
+	TK_WHILE
+	TK_FOR
 	TK_EOF
 )
 

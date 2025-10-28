@@ -21,7 +21,7 @@ func main() {
 	}
 	code := string(bytes)
 
-	parser := &compiler.Parser{}
+	parser := new(compiler.Parser)
 	parser.SetToken(compiler.Tokenize(code))
 	parser.Parse()
 
@@ -35,10 +35,10 @@ func main() {
 	logger.Logln("  mov rbp, rsp")
 	// 変数26個分の領域を確保する
 	logger.Logln(fmt.Sprintf("  sub rsp, %d", 8*26))
-
+	compiler := new(compiler.Compiler)
 	for _, c := range parser.Codes {
 		if c != nil {
-			compiler.Gen(c)
+			compiler.Compile(c)
 		} else {
 			break
 		}

@@ -21,7 +21,7 @@ func (p *Parser) Parse() {
 	p.locals = &LVar{
 		nil, "", 0,
 	}
-	p.Codes = make([]*Node, 100000)
+	p.Codes = make([]*Node, 1000)
 	for {
 		if p.atEof() {
 			break
@@ -51,7 +51,7 @@ func (p *Parser) consume(op string) bool {
 
 func (p *Parser) expectNumber() int {
 	if p.token.kind != TK_NUM {
-		log.Fatal("Error! Not a number!")
+		log.Fatalf("Error! Not a number! Found %v", p.token.kind)
 	}
 	val := p.token.val
 	p.token = p.token.next
@@ -60,7 +60,7 @@ func (p *Parser) expectNumber() int {
 
 func (p *Parser) expect(op string) {
 	if p.token.chr != op || p.token.kind != TK_RESERVED {
-		log.Fatal("Unexpected Token when calling expect")
+		log.Fatalf("Unexpected Token when calling expect, found %v", p.token)
 	}
 	p.token = p.token.next
 }
@@ -184,9 +184,64 @@ func (p *Parser) stmt() *Node {
 	if p.consume("return") {
 		n = newNode(ND_RETURN, nil, nil)
 		n.lhs = p.expr()
-	} else {
-		n = p.expr()
+		p.expect(";")
+		return n
+	} else if p.consume("if") {
+		p.expect("(")
+		n = newNode(ND_IF, nil, nil)
+		n.lhs = p.expr()
+		p.expect(")")
+		ifStmt := p.stmt()
+
+		if p.consume("else") {
+			n.rhs = newNode(ND_ELSE, nil, nil)
+			elseStmt := p.stmt()
+			n.rhs.lhs = ifStmt
+			n.rhs.rhs = elseStmt
+		} else {
+			n.rhs = ifStmt
+		}
+		return n
+	} else if p.consume("while") {
+		p.expect("(")
+		n = newNode(ND_WHILE, nil, nil)
+		n.lhs = p.expr()
+		p.expect(")")
+		n.rhs = p.stmt()
+		return n
+	} else if p.consume("for") {
+		p.expect("(")
+		n = newNode(ND_FOR, nil, nil)
+		if p.token.chr != ";" {
+			n.forInit = p.expr()
+		}
+		p.expect(";")
+
+		if p.token.chr != ";" {
+			n.lhs = p.expr()
+		}
+		p.expect(";")
+
+		if p.token.chr != ";" {
+			n.forUpdate = p.expr()
+		}
+		p.expect(")")
+		n.rhs = p.stmt()
+		return n
+	} else if p.consume("{") {
+		n = newNode(ND_BLOCK, nil, nil)
+		n.stmts = make([]*Node, 1000)
+		i := 0
+		for {
+			if p.consume("}") {
+				break
+			}
+			s := p.stmt()
+			n.stmts[i] = s
+		}
+		return n
 	}
+	n = p.expr()
 	p.expect(";")
 	return n
 }

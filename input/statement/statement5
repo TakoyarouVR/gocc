@@ -1,0 +1,10 @@
+a = 10;
+b = 23;
+c = 15;
+if(a > b) {
+    return a;
+} else if(b > c * 2) {
+    return b;
+} else {
+    return c;
+}

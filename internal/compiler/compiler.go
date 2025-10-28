@@ -7,6 +7,27 @@ import (
 	"github.com/TakoyarouVR/gocc/internal/logger"
 )
 
+type Compiler struct {
+	ids    []int
+	labels []string
+}
+
+func (c *Compiler) updateId(idx int) string {
+	s := fmt.Sprintf(".L%s%06d", c.labels[idx], c.ids[idx])
+	c.ids[idx] += 1
+	return s
+}
+
+func (c *Compiler) Compile(node *Node) {
+	c.ids = make([]int, 3)
+	c.labels = []string{"begin", "end", "else"}
+
+	c.ids[0] = 0
+	c.ids[1] = 0
+	c.ids[2] = 0
+	c.gen(node)
+}
+
 func genLval(node *Node) {
 	if node.kind != ND_LVAR {
 		log.Fatal("代入の左辺値が変数でない")
@@ -18,14 +39,74 @@ func genLval(node *Node) {
 	logger.Logln("  push rax")
 }
 
-func Gen(node *Node) {
-	//return
-	if node.kind == ND_RETURN {
-		Gen(node.lhs)
+func (c *Compiler) gen(node *Node) {
+	ELSE := 2
+	END := 1
+	BEGIN := 0
+
+	switch node.kind {
+	case ND_IF:
+		c.gen(node.lhs)
+		logger.Logln("  pop rax")
+		logger.Logln("  cmp rax, 0")
+		if node.rhs.kind == ND_ELSE {
+			elseId := c.updateId(ELSE)
+			logger.Logln(fmt.Sprintf("  je %s", elseId))
+			c.gen(node.rhs.lhs)
+			endId := c.updateId(END)
+			logger.Logln(fmt.Sprintf("  jmp %s", endId))
+			logger.Logln(elseId + ":")
+			c.gen(node.rhs.rhs)
+			logger.Logln(endId + ":")
+		} else {
+			endId := c.updateId(END)
+			logger.Logln(fmt.Sprintf("  je %s", endId))
+			c.gen(node.rhs)
+			logger.Logln(endId + ":")
+		}
+		return
+	case ND_WHILE:
+		beginId := c.updateId(BEGIN)
+		endId := c.updateId(END)
+		logger.Logln(beginId + ":")
+		c.gen(node.lhs)
+		logger.Logln("  pop rax")
+		logger.Logln("  cmp rax, 0")
+		logger.Logln(fmt.Sprintf("  je %s", endId))
+		c.gen(node.rhs)
+		logger.Logln(fmt.Sprintf("  jmp %s", beginId))
+		logger.Logln(endId + ":")
+		return
+	case ND_FOR:
+		c.gen(node.forInit)
+		beginId := c.updateId(BEGIN)
+		endId := c.updateId(END)
+		logger.Logln(beginId + ":")
+		c.gen(node.lhs)
+		logger.Logln("  pop rax")
+		logger.Logln("  cmp rax, 0")
+		logger.Logln(fmt.Sprintf("  je %s", endId))
+		c.gen(node.rhs)
+		c.gen(node.forUpdate)
+		logger.Logln(fmt.Sprintf("  jmp %s", beginId))
+		logger.Logln(endId + ":")
+		return
+	case ND_RETURN:
+		c.gen(node.lhs)
 		logger.Logln("  pop rax")
 		logger.Logln("  mov rsp, rbp")
 		logger.Logln("  pop rbp")
 		logger.Logln("  ret")
+		return
+	case ND_BLOCK:
+		for _, s := range node.stmts {
+			if s != nil {
+				c.gen(s)
+				logger.Logln("  pop rax")
+			} else {
+				break
+			}
+		}
 		return
 	}
 
@@ -43,7 +124,7 @@ func Gen(node *Node) {
 		return
 	case ND_ASSIGN:
 		genLval(node.lhs)
-		Gen(node.rhs)
+		c.gen(node.rhs)
 		logger.Logln("  pop rdi")
 		logger.Logln("  pop rax")
 		logger.Logln("  mov [rax], rdi")
@@ -51,8 +132,8 @@ func Gen(node *Node) {
 		return
 	}
 
-	Gen(node.lhs)
-	Gen(node.rhs)
+	c.gen(node.lhs)
+	c.gen(node.rhs)
 
 	logger.Logln("  pop rdi")
 	logger.Logln("  pop rax")

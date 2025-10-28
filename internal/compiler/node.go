@@ -16,14 +16,22 @@ const (
 	ND_ASSIGN
 	ND_LVAR
 	ND_RETURN
+	ND_IF
+	ND_ELSE
+	ND_WHILE
+	ND_FOR
+	ND_BLOCK
 )
 
 type Node struct {
-	kind   NodeKind
-	lhs    *Node
-	rhs    *Node
-	val    int
-	offset int
+	kind      NodeKind
+	lhs       *Node
+	rhs       *Node
+	val       int
+	offset    int
+	stmts     []*Node
+	forInit   *Node
+	forUpdate *Node
 }
 
 func newNode(kind NodeKind, lhs *Node, rhs *Node) *Node {

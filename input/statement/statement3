@@ -1,0 +1,7 @@
+a = 1;
+b = 3;
+if(a < b) {
+    return b;
+} else {
+    return a;
+}
