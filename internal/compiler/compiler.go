@@ -19,6 +19,17 @@ func genLval(node *Node) {
 }
 
 func Gen(node *Node) {
+	//return
+	if node.kind == ND_RETURN {
+		Gen(node.lhs)
+		logger.Logln("  pop rax")
+		logger.Logln("  mov rsp, rbp")
+		logger.Logln("  pop rbp")
+		logger.Logln("  ret")
+		return
+	}
+
+	//数字、変数、代入
 	switch node.kind {
 	case ND_NUM:
 		logger.Logln(fmt.Sprintf("  push %d", node.val))
@@ -46,6 +57,7 @@ func Gen(node *Node) {
 	logger.Logln("  pop rdi")
 	logger.Logln("  pop rax")
 
+	//算術
 	switch node.kind {
 	case ND_ADD:
 		logger.Logln("  add rax, rdi")

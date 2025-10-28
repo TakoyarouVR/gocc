@@ -41,7 +41,7 @@ func (p *Parser) atEof() bool {
 }
 
 func (p *Parser) consume(op string) bool {
-	if p.token.kind != TK_RESERVED || p.token.chr != op {
+	if p.token.chr != op {
 		return false
 	}
 
@@ -180,7 +180,13 @@ func (p *Parser) add() *Node {
 }
 
 func (p *Parser) stmt() *Node {
-	n := p.expr()
+	n := &Node{}
+	if p.consume("return") {
+		n = newNode(ND_RETURN, nil, nil)
+		n.lhs = p.expr()
+	} else {
+		n = p.expr()
+	}
 	p.expect(";")
 	return n
 }

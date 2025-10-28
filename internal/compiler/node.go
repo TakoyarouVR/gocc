@@ -15,6 +15,7 @@ const (
 	ND_LTE
 	ND_ASSIGN
 	ND_LVAR
+	ND_RETURN
 )
 
 type Node struct {

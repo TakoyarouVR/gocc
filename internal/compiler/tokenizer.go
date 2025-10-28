@@ -7,6 +7,7 @@ import (
 )
 
 func Tokenize(content string) *Token {
+	RETURN := "return"
 	reserved := []string{
 		"==",
 		"!=",
@@ -52,6 +53,14 @@ func Tokenize(content string) *Token {
 		if content[i] == '\r' || content[i] == '\n' {
 			i += 1
 			continue
+		}
+
+		if i+len(RETURN) < len(content) {
+			if content[i:i+len(RETURN)] == RETURN && contains_token_letter(content[i+len(RETURN)]) {
+				cur = newToken(TK_RETURN, cur, RETURN)
+				i += len(RETURN)
+				break
+			}
 		}
 
 		foundReserved := false

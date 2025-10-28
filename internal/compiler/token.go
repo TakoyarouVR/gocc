@@ -6,6 +6,7 @@ const (
 	TK_RESERVED = iota
 	TK_NUM
 	TK_IDENT
+	TK_RETURN
 	TK_EOF
 )
 
