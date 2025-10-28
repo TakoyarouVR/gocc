@@ -2,6 +2,7 @@ package logger
 
 import (
 	"fmt"
+	"log"
 	"os"
 )
 
@@ -15,12 +16,12 @@ func Logln(c string) {
 func Save(path string) {
 	f, err := os.Create(path)
 	if err != nil {
-		panic(err)
+		log.Fatal(err)
 	}
 	defer f.Close()
 
 	_, err = f.Write([]byte(content))
 	if err != nil {
-		panic(err)
+		log.Fatal(err)
 	}
 }

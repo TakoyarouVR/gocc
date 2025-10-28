@@ -21,19 +21,34 @@ func main() {
 	}
 	code := string(bytes)
 
-	tokenizer := &compiler.Tokenizer{}
-	tokenizer.Tokenize(code)
-	node := tokenizer.Expr()
+	parser := &compiler.Parser{}
+	parser.SetToken(compiler.Tokenize(code))
+	parser.Parse()
 
 	// アセンブリの前半部分を出力
 	logger.Logln(".intel_syntax noprefix")
 	logger.Logln(".globl main")
 	logger.Logln("main:")
-	compiler.Compile(node)
 
-	// スタックトップに式全体の値が残っているはずなので
-	// それをRAXにロードして関数からの返り値とする
-	logger.Logln("  pop rax")
+	// プロローグ
+	logger.Logln("  push rbp")
+	logger.Logln("  mov rbp, rsp")
+	// 変数26個分の領域を確保する
+	logger.Logln(fmt.Sprintf("  sub rsp, %d", 8*26))
+
+	for _, c := range parser.Codes {
+		if c != nil {
+			compiler.Gen(c)
+		} else {
+			break
+		}
+	}
+
+	// エピローグ
+	// 最後の式の結果がRAXに残っているのでそれが返り値になる
+	//スタックトップはきれいにしてret
+	logger.Logln("  mov rsp, rbp")
+	logger.Logln("  pop rbp")
 	logger.Logln("  ret")
 
 	f := strings.Split(os.Args[1], "\\")

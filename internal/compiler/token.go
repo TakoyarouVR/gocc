@@ -5,6 +5,7 @@ type TokenKind int
 const (
 	TK_RESERVED = iota
 	TK_NUM
+	TK_IDENT
 	TK_EOF
 )
 

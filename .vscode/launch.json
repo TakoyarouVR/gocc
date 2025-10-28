@@ -11,7 +11,7 @@
             "mode": "auto",
             "program": "${workspaceFolder}\\cmd\\gocc",
             "args": [
-                "C:\\Users\\kou11\\OneDrive\\デスクトップ\\gocc\\input\\relational\\test1",
+                "C:\\Users\\kou11\\OneDrive\\デスクトップ\\gocc\\input\\basicVar\\basicVar1",
             ]
         }
 

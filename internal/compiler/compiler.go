@@ -2,18 +2,46 @@ package compiler
 
 import (
 	"fmt"
+	"log"
 
 	"github.com/TakoyarouVR/gocc/internal/logger"
 )
 
-func Compile(node *Node) {
-	if node.kind == ND_NUM {
+func genLval(node *Node) {
+	if node.kind != ND_LVAR {
+		log.Fatal("代入の左辺値が変数でない")
+	}
+
+	//以下で変数のアドレスを取得してスタックに積む。ND_LVAR・ND_ASSIGNで利用
+	logger.Logln("  mov rax, rbp")
+	logger.Logln(fmt.Sprintf("  sub rax, %d", node.offset))
+	logger.Logln("  push rax")
+}
+
+func Gen(node *Node) {
+	switch node.kind {
+	case ND_NUM:
 		logger.Logln(fmt.Sprintf("  push %d", node.val))
+		return
+	case ND_LVAR:
+		//アドレスから値を取得して再代入
+		genLval(node)
+		logger.Logln("  pop rax")
+		logger.Logln("  mov rax, [rax]")
+		logger.Logln("  push rax")
+		return
+	case ND_ASSIGN:
+		genLval(node.lhs)
+		Gen(node.rhs)
+		logger.Logln("  pop rdi")
+		logger.Logln("  pop rax")
+		logger.Logln("  mov [rax], rdi")
+		logger.Logln("  push rdi")
 		return
 	}
 
-	Compile(node.lhs)
-	Compile(node.rhs)
+	Gen(node.lhs)
+	Gen(node.rhs)
 
 	logger.Logln("  pop rdi")
 	logger.Logln("  pop rax")
