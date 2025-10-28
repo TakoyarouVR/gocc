@@ -5,12 +5,22 @@ import (
 )
 
 type Parser struct {
-	token *Token
-	Codes []*Node
+	token  *Token
+	Codes  []*Node
+	locals *LVar
+}
+
+type LVar struct {
+	next   *LVar
+	name   string
+	offset int
 }
 
 func (p *Parser) Parse() {
 	i := 0
+	p.locals = &LVar{
+		nil, "", 0,
+	}
 	p.Codes = make([]*Node, 100000)
 	for {
 		if p.atEof() {
@@ -55,13 +65,15 @@ func (p *Parser) expect(op string) {
 	p.token = p.token.next
 }
 
-func (p *Parser) consumeIdent() (bool, string) {
+func (p *Parser) consumeIdent() *Token {
 	if p.token.kind != TK_IDENT {
-		return false, ""
+		return nil
 	}
-	c := p.token.chr
+
+	t := p.token
 	p.token = p.token.next
-	return true, c
+
+	return t
 }
 
 func (p *Parser) expr() *Node {
@@ -76,17 +88,26 @@ func (p *Parser) primary() *Node {
 		return n
 	}
 
-	flag, c := p.consumeIdent()
-
-	if flag {
+	//変数
+	t := p.consumeIdent()
+	if t != nil {
+		l := p.findLVar(t.chr)
 		n := newNode(ND_LVAR, nil, nil)
 
-		//1文字前提
-		i := int(c[0])
-		n.offset = (i - int('a') + 1) * 8
+		if l != nil {
+			n.offset = l.offset
+		} else {
+			v := new(LVar)
+			v.next = p.locals
+			v.name = t.chr
+			v.offset = p.locals.offset + 8
+			n.offset = v.offset
+			p.locals = v
+		}
 		return n
 	}
 
+	//数字
 	val := p.expectNumber()
 	return newNodeNum(val)
 }
@@ -170,4 +191,19 @@ func (p *Parser) assign() *Node {
 		n = newNode(ND_ASSIGN, n, p.assign())
 	}
 	return n
+}
+
+func (p *Parser) findLVar(name string) *LVar {
+	l := p.locals
+	for {
+		if l == nil {
+			return nil
+		}
+
+		if l.name == name {
+			return l
+		} else {
+			l = l.next
+		}
+	}
 }

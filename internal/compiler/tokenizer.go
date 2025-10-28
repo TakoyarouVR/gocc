@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"log"
 	"strconv"
 	"unicode"
 )
@@ -31,13 +32,6 @@ func Tokenize(content string) *Token {
 			break
 		}
 
-		a := content[i]
-		if int('a') <= int(a) && int(a) <= int('z') {
-			cur = newToken(TK_IDENT, cur, string(a))
-			i += 1
-			continue
-		}
-
 		//unicode.IsDigitの引数の型はrune
 		r := rune(content[i])
 		//数
@@ -48,6 +42,7 @@ func Tokenize(content string) *Token {
 			continue
 		}
 
+		//空白
 		if content[i] == ' ' {
 			i += 1
 			continue
@@ -59,6 +54,8 @@ func Tokenize(content string) *Token {
 			continue
 		}
 
+		foundReserved := false
+		//予約語
 		for _, j := range reserved {
 			if len(content) < i+len(j) {
 				continue
@@ -67,11 +64,39 @@ func Tokenize(content string) *Token {
 			if chr == j {
 				cur = newToken(TK_RESERVED, cur, chr)
 				i += len(chr)
+				foundReserved = true
 				break
 			}
 		}
+
+		//変数
+		if !foundReserved {
+			k := 1
+			for {
+				a := content[i+k-1]
+				if !contains_token_letter(a) {
+					cur = newToken(TK_IDENT, cur, content[i:i+k-1])
+					i += (k - 1)
+					break
+				} else {
+					if k >= 15 {
+						log.Fatal("Too long var name or not found")
+						break
+					}
+					k += 1
+				}
+			}
+		}
+
 	}
 
 	newToken(TK_EOF, cur, "")
 	return head.next
+}
+
+func contains_token_letter(c byte) bool {
+	return ('a' <= c && c <= 'z') ||
+		('A' <= c && c <= 'Z') ||
+		('0' <= c && c <= '9') ||
+		(c == '_')
 }
