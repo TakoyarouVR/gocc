@@ -47,6 +47,8 @@ func main() {
 	// エピローグ
 	// 最後の式の結果がRAXに残っているのでそれが返り値になる
 	//スタックトップはきれいにしてret
+	//確保した変数26個分の領域を開放
+	logger.Logln(fmt.Sprintf("  add rsp, %d", 8*26))
 	logger.Logln("  mov rsp, rbp")
 	logger.Logln("  pop rbp")
 	logger.Logln("  ret")

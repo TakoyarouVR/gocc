@@ -50,8 +50,10 @@ func (c *Compiler) gen(node *Node) {
 		if args != nil {
 			k := 0
 			for {
-				if args[k] != nil {
-					c.gen(node.args[k])
+				if k < 6 {
+					if args[k] != nil {
+						c.gen(node.args[k])
+					}
 					k += 1
 				} else {
 					break
