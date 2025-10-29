@@ -66,6 +66,7 @@ func (c *Compiler) gen(node *Node) {
 				}
 			}
 		}
+		//16byte境界にRSPをalign
 		logger.Logln("  push rbp")
 		logger.Logln("  mov rbp, rsp")
 		logger.Logln("  and rsp, -16")
