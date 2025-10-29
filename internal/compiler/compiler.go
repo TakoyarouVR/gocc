@@ -66,7 +66,13 @@ func (c *Compiler) gen(node *Node) {
 				}
 			}
 		}
+		logger.Logln("  push rbp")
+		logger.Logln("  mov rbp, rsp")
+		logger.Logln("  and rsp, -16")
+		logger.Logln("  sub rsp, 32")
 		logger.Logln(fmt.Sprintf("  call %s", node.name))
+		logger.Logln("  mov rsp, rbp")
+		logger.Logln("  pop rbp")
 		return
 	}
 
