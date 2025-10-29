@@ -59,21 +59,55 @@ func (c *Compiler) gen(node *Node) {
 					break
 				}
 			}
+			l := len(CALL_REGS)
 			for i, r := range CALL_REGS {
-				l := len(CALL_REGS)
 				if args[l-i-1] != nil {
 					logger.Logln(fmt.Sprintf("  pop %s", r))
 				}
 			}
 		}
-		//16byte境界にRSPをalign
+
 		logger.Logln("  push rbp")
 		logger.Logln("  mov rbp, rsp")
+
+		//16byte境界にRSPをalign
 		logger.Logln("  and rsp, -16")
 		logger.Logln("  sub rsp, 32")
+
 		logger.Logln(fmt.Sprintf("  call %s", node.name))
 		logger.Logln("  mov rsp, rbp")
 		logger.Logln("  pop rbp")
+		logger.Logln("  push rax")
+		return
+	} else if node.kind == ND_FUNC_DEF {
+		// プロローグ
+		logger.Logln(fmt.Sprintf("%s:", node.name))
+		logger.Logln("  push rbp")
+		logger.Logln("  mov rbp, rsp")
+		// 変数26個分の領域を確保する
+		logger.Logln(fmt.Sprintf("  sub rsp, %d", 8*26))
+
+		if node.argNum != 0 {
+			l := len(CALL_REGS)
+			i := 0
+			for {
+				if i < node.argNum {
+					logger.Logln("  mov rax, rbp")
+					logger.Logln(fmt.Sprintf("  sub rax, %d", (i+1)*8))
+					logger.Logln(fmt.Sprintf("  mov [rax], %s", CALL_REGS[l-i-1]))
+					i += 1
+				} else {
+					break
+				}
+			}
+		}
+
+		c.gen(node.lhs)
+		//エピローグ
+		logger.Logln("  pop rax")
+		logger.Logln("  mov rsp, rbp")
+		logger.Logln("  pop rbp")
+		logger.Logln("  ret")
 		return
 	}
 
@@ -133,12 +167,8 @@ func (c *Compiler) gen(node *Node) {
 		return
 	case ND_BLOCK:
 		for _, s := range node.stmts {
-			if s != nil {
-				c.gen(s)
-				logger.Logln("  pop rax")
-			} else {
-				break
-			}
+			c.gen(s)
+			logger.Logln("  pop rax")
 		}
 		return
 	}

@@ -66,7 +66,7 @@ func Tokenize(content string) *Token {
 		}
 
 		//特殊文字も読み飛ばす
-		if content[i] == '\r' || content[i] == '\n' {
+		if content[i] == '\r' || content[i] == '\n' || content[i] == '\t' {
 			i += 1
 			continue
 		}

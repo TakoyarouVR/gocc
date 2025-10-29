@@ -7,7 +7,7 @@ import (
 type Parser struct {
 	token  *Token
 	Codes  []*Node
-	locals *LVar
+	inFunc *Node
 }
 
 type LVar struct {
@@ -17,19 +17,14 @@ type LVar struct {
 }
 
 func (p *Parser) Parse() {
-	i := 0
-	p.locals = &LVar{
-		nil, "", 0,
-	}
-	p.Codes = make([]*Node, 1000)
+	p.Codes = []*Node{}
 	for {
 		if p.atEof() {
 			break
 		}
-		p.Codes[i] = p.stmt()
-		i += 1
+		p.Codes = append(p.Codes, p.funcDef())
 	}
-	p.Codes[i] = nil
+	p.Codes = append(p.Codes, nil)
 }
 
 func (p *Parser) SetToken(t *Token) {
@@ -60,7 +55,7 @@ func (p *Parser) expectNumber() int {
 
 func (p *Parser) expect(op string) {
 	if p.token.chr != op || p.token.kind != TK_RESERVED {
-		log.Fatalf("Unexpected Token when calling expect, found %v", p.token)
+		log.Fatalf("Unexpected Token, expecting %s, found %v", op, p.token)
 	}
 	p.token = p.token.next
 }
@@ -91,7 +86,7 @@ func (p *Parser) primary() *Node {
 	t := p.consumeIdent()
 	if t != nil {
 
-		//関数
+		//関数呼び出し
 		if p.consume("(") {
 			n := newNode(ND_FUNC, nil, nil)
 			n.name = t.chr
@@ -114,18 +109,18 @@ func (p *Parser) primary() *Node {
 			return n
 		} else {
 			//変数
-			l := p.findLVar(t.chr)
+			l := findLVar(p.inFunc.locals, t.chr)
 			n := newNode(ND_LVAR, nil, nil)
 
 			if l != nil {
 				n.offset = l.offset
 			} else {
 				v := new(LVar)
-				v.next = p.locals
+				v.next = p.inFunc.locals
 				v.name = t.chr
-				v.offset = p.locals.offset + 8
+				v.offset = p.inFunc.locals.offset + 8
 				n.offset = v.offset
-				p.locals = v
+				p.inFunc.locals = v
 			}
 			return n
 		}
@@ -254,14 +249,13 @@ func (p *Parser) stmt() *Node {
 		return n
 	} else if p.consume("{") {
 		n = newNode(ND_BLOCK, nil, nil)
-		n.stmts = make([]*Node, 1000)
-		i := 0
+		n.stmts = []*Node{}
 		for {
 			if p.consume("}") {
 				break
 			}
 			s := p.stmt()
-			n.stmts[i] = s
+			n.stmts = append(n.stmts, s)
 		}
 		return n
 	}
@@ -278,8 +272,8 @@ func (p *Parser) assign() *Node {
 	return n
 }
 
-func (p *Parser) findLVar(name string) *LVar {
-	l := p.locals
+func findLVar(vars *LVar, name string) *LVar {
+	l := vars
 	for {
 		if l == nil {
 			return nil
@@ -291,4 +285,39 @@ func (p *Parser) findLVar(name string) *LVar {
 			l = l.next
 		}
 	}
+}
+
+func (p *Parser) funcDef() *Node {
+	t := p.consumeIdent()
+	if t != nil {
+		//関数呼び出し
+		if p.consume("(") {
+			n := newNode(ND_FUNC_DEF, nil, nil)
+			n.name = t.chr
+			n.locals = &LVar{}
+			n.locals.offset = 0
+			p.inFunc = n
+			i := 0
+			if !(p.consume(")")) {
+				for {
+					v := new(LVar)
+					v.next = p.inFunc.locals
+					v.name = p.token.chr
+					v.offset = p.inFunc.locals.offset + 8
+					p.inFunc.locals = v
+					p.token = p.token.next
+					i += 1
+					if !p.consume(",") {
+						break
+					}
+				}
+				p.expect(")")
+			}
+			n.argNum = i
+			n.lhs = p.stmt()
+			return n
+		}
+	}
+	log.Fatal("It is not a function")
+	return nil
 }

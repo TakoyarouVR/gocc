@@ -1,1 +1,8 @@
-foo(3, 5);
+main() {
+	return foo(2, 3);
+}
+
+foo(x, y) {
+	a = 1;
+	return x + y + a;
+}

@@ -22,6 +22,7 @@ const (
 	ND_FOR
 	ND_BLOCK
 	ND_FUNC
+	ND_FUNC_DEF
 )
 
 type Node struct {
@@ -32,6 +33,8 @@ type Node struct {
 	offset    int
 	name      string
 	args      []*Node
+	argNum    int
+	locals    *LVar
 	stmts     []*Node
 	forInit   *Node
 	forUpdate *Node
