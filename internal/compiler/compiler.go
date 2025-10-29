@@ -43,6 +43,30 @@ func (c *Compiler) gen(node *Node) {
 	ELSE := 2
 	END := 1
 	BEGIN := 0
+	CALL_REGS := []string{"r9", "r8", "rcx", "rdx", "rsi", "rdi"}
+
+	if node.kind == ND_FUNC {
+		args := node.args
+		if args != nil {
+			k := 0
+			for {
+				if args[k] != nil {
+					c.gen(node.args[k])
+					k += 1
+				} else {
+					break
+				}
+			}
+			for i, r := range CALL_REGS {
+				l := len(CALL_REGS)
+				if args[l-i-1] != nil {
+					logger.Logln(fmt.Sprintf("  pop %s", r))
+				}
+			}
+		}
+		logger.Logln(fmt.Sprintf("  call %s", node.name))
+		return
+	}
 
 	switch node.kind {
 	case ND_IF:

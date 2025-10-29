@@ -88,23 +88,47 @@ func (p *Parser) primary() *Node {
 		return n
 	}
 
-	//変数
 	t := p.consumeIdent()
 	if t != nil {
-		l := p.findLVar(t.chr)
-		n := newNode(ND_LVAR, nil, nil)
 
-		if l != nil {
-			n.offset = l.offset
+		//関数
+		if p.consume("(") {
+			n := newNode(ND_FUNC, nil, nil)
+			n.name = t.chr
+			if !(p.consume(")")) {
+				i := 0
+				//6個以上はレジスタに入らない、本来はスタックに
+				args := make([]*Node, 6)
+				n.args = args
+
+				for {
+					a := p.expr()
+					n.args[i] = a
+					i += 1
+					if !p.consume(",") {
+						break
+					}
+				}
+				p.expect(")")
+			}
+			return n
 		} else {
-			v := new(LVar)
-			v.next = p.locals
-			v.name = t.chr
-			v.offset = p.locals.offset + 8
-			n.offset = v.offset
-			p.locals = v
+			//変数
+			l := p.findLVar(t.chr)
+			n := newNode(ND_LVAR, nil, nil)
+
+			if l != nil {
+				n.offset = l.offset
+			} else {
+				v := new(LVar)
+				v.next = p.locals
+				v.name = t.chr
+				v.offset = p.locals.offset + 8
+				n.offset = v.offset
+				p.locals = v
+			}
+			return n
 		}
-		return n
 	}
 
 	//数字

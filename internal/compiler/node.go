@@ -21,6 +21,7 @@ const (
 	ND_WHILE
 	ND_FOR
 	ND_BLOCK
+	ND_FUNC
 )
 
 type Node struct {
@@ -29,6 +30,8 @@ type Node struct {
 	rhs       *Node
 	val       int
 	offset    int
+	name      string
+	args      []*Node
 	stmts     []*Node
 	forInit   *Node
 	forUpdate *Node
