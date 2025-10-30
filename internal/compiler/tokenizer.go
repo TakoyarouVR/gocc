@@ -14,6 +14,7 @@ func Tokenize(content string) *Token {
 	WHILE := "while"
 
 	reserved := []string{
+		"int",
 		"==",
 		"!=",
 		"<=",

@@ -115,12 +115,7 @@ func (p *Parser) primary() *Node {
 			if l != nil {
 				n.offset = l.offset
 			} else {
-				v := new(LVar)
-				v.next = p.inFunc.locals
-				v.name = t.chr
-				v.offset = p.inFunc.locals.offset + 8
-				n.offset = v.offset
-				p.inFunc.locals = v
+				log.Fatal("Variable doesn't exist.")
 			}
 			return n
 		}
@@ -208,7 +203,15 @@ func (p *Parser) add() *Node {
 
 func (p *Parser) stmt() *Node {
 	n := &Node{}
-	if p.consume("return") {
+	if p.consume("int") {
+		t := p.consumeIdent()
+		v := new(LVar)
+		v.next = p.inFunc.locals
+		v.name = t.chr
+		v.offset = p.inFunc.locals.offset + 8
+		p.inFunc.locals = v
+		p.expect(";")
+	} else if p.consume("return") {
 		n = newNode(ND_RETURN, nil, nil)
 		n.lhs = p.expr()
 		p.expect(";")
@@ -296,34 +299,39 @@ func findLVar(vars *LVar, name string) *LVar {
 }
 
 func (p *Parser) funcDef() *Node {
-	t := p.consumeIdent()
-	if t != nil {
-		//関数呼び出し
-		if p.consume("(") {
-			n := newNode(ND_FUNC_DEF, nil, nil)
-			n.name = t.chr
-			n.locals = &LVar{}
-			n.locals.offset = 0
-			p.inFunc = n
-			i := 0
-			if !(p.consume(")")) {
-				for {
-					v := new(LVar)
-					v.next = p.inFunc.locals
-					v.name = p.token.chr
-					v.offset = p.inFunc.locals.offset + 8
-					p.inFunc.locals = v
-					p.token = p.token.next
-					i += 1
-					if !p.consume(",") {
-						break
+	if p.consume("int") {
+		t := p.consumeIdent()
+		if t != nil {
+			if p.consume("(") {
+				n := newNode(ND_FUNC_DEF, nil, nil)
+				n.name = t.chr
+				n.locals = &LVar{}
+				n.locals.offset = 0
+				p.inFunc = n
+				i := 0
+				if !(p.consume(")")) {
+					for {
+						if p.consume("int") {
+							v := new(LVar)
+							v.next = p.inFunc.locals
+							v.name = p.token.chr
+							v.offset = p.inFunc.locals.offset + 8
+							p.inFunc.locals = v
+							p.token = p.token.next
+							i += 1
+							if !p.consume(",") {
+								break
+							}
+						} else {
+							log.Fatal("It is invalid arg")
+						}
 					}
+					p.expect(")")
 				}
-				p.expect(")")
+				n.argNum = i
+				n.lhs = p.stmt()
+				return n
 			}
-			n.argNum = i
-			n.lhs = p.stmt()
-			return n
 		}
 	}
 	log.Fatal("It is not a function")
