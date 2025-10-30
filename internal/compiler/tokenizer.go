@@ -31,6 +31,7 @@ func Tokenize(content string) *Token {
 		"{",
 		"}",
 		",",
+		"&",
 	}
 	head := new(Token)
 	cur := head

@@ -139,6 +139,14 @@ func (p *Parser) unary() *Node {
 	if p.consume("-") {
 		return newNode(ND_SUB, newNodeNum(0), p.primary())
 	}
+
+	if p.consume("&") {
+		return newNode(ND_ADDR, p.unary(), nil)
+	}
+
+	if p.consume("*") {
+		return newNode(ND_DEREF, p.unary(), nil)
+	}
 	return p.primary()
 }
 

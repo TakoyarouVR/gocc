@@ -173,7 +173,7 @@ func (c *Compiler) gen(node *Node) {
 		return
 	}
 
-	//数字、変数、代入
+	//数字、変数、代入、参照、参照外し
 	switch node.kind {
 	case ND_NUM:
 		logger.Logln(fmt.Sprintf("  push %d", node.val))
@@ -192,6 +192,15 @@ func (c *Compiler) gen(node *Node) {
 		logger.Logln("  pop rax")
 		logger.Logln("  mov [rax], rdi")
 		logger.Logln("  push rdi")
+		return
+	case ND_ADDR:
+		genLval(node.lhs)
+		return
+	case ND_DEREF:
+		c.gen(node.lhs)
+		logger.Logln("  pop rax")
+		logger.Logln("  mov rax, [rax]")
+		logger.Logln("  push rax")
 		return
 	}
 

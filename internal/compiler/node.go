@@ -23,6 +23,8 @@ const (
 	ND_BLOCK
 	ND_FUNC
 	ND_FUNC_DEF
+	ND_ADDR
+	ND_DEREF
 )
 
 type Node struct {
