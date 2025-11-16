@@ -12,9 +12,12 @@ func Tokenize(content string) *Token {
 	ELSE := "else"
 	FOR := "for"
 	WHILE := "while"
+	SIZEOF := "sizeof"
+	INT := "int"
 
 	reserved := []string{
-		"int",
+		"[",
+		"]",
 		"==",
 		"!=",
 		"<=",
@@ -74,13 +77,12 @@ func Tokenize(content string) *Token {
 		}
 
 		if i+len(RETURN) < len(content) {
-			if content[i:i+len(RETURN)] == RETURN && contains_token_letter(content[i+len(RETURN)]) {
+			if content[i:i+len(RETURN)] == RETURN && !contains_token_letter(content[i+len(RETURN)]) {
 				cur = newToken(TK_RETURN, cur, RETURN)
 				i += len(RETURN)
 				continue
 			}
 		}
-
 		if i+len(IF) < len(content) {
 			if content[i:i+len(IF)] == IF {
 				cur = newToken(TK_IF, cur, IF)
@@ -88,7 +90,6 @@ func Tokenize(content string) *Token {
 				continue
 			}
 		}
-
 		if i+len(ELSE) < len(content) {
 			if content[i:i+len(ELSE)] == ELSE {
 				cur = newToken(TK_ELSE, cur, ELSE)
@@ -96,7 +97,6 @@ func Tokenize(content string) *Token {
 				continue
 			}
 		}
-
 		if i+len(WHILE) < len(content) {
 			if content[i:i+len(WHILE)] == WHILE {
 				cur = newToken(TK_WHILE, cur, WHILE)
@@ -104,11 +104,24 @@ func Tokenize(content string) *Token {
 				continue
 			}
 		}
-
 		if i+len(FOR) < len(content) {
 			if content[i:i+len(FOR)] == FOR {
 				cur = newToken(TK_FOR, cur, FOR)
 				i += len(FOR)
+				continue
+			}
+		}
+		if i+len(SIZEOF) < len(content) {
+			if content[i:i+len(SIZEOF)] == SIZEOF {
+				cur = newToken(TK_SIZEOF, cur, SIZEOF)
+				i += len(SIZEOF)
+				continue
+			}
+		}
+		if i+len(INT) < len(content) {
+			if content[i:i+len(INT)] == INT {
+				cur = newToken(TK_INT, cur, INT)
+				i += len(INT)
 				continue
 			}
 		}

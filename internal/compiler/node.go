@@ -3,8 +3,7 @@ package compiler
 type NodeKind int
 
 const (
-	Unknown NodeKind = iota
-	ND_ADD
+	ND_ADD = iota
 	ND_SUB
 	ND_MUL
 	ND_DIV
@@ -25,6 +24,7 @@ const (
 	ND_FUNC_DEF
 	ND_ADDR
 	ND_DEREF
+	ND_VAR_DEF
 )
 
 type Node struct {
@@ -36,6 +36,7 @@ type Node struct {
 	name      string
 	args      []*Node
 	argNum    int
+	funcTy    *Type
 	locals    *LVar
 	stmts     []*Node
 	forInit   *Node

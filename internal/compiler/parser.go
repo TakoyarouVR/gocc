@@ -5,15 +5,34 @@ import (
 )
 
 type Parser struct {
-	token  *Token
-	Codes  []*Node
-	inFunc *Node
+	token       *Token
+	Codes       []*Node
+	inFunc      *Node
+	sizeofArray []int
 }
 
 type LVar struct {
 	next   *LVar
 	name   string
 	offset int
+	ty     *Type
+}
+
+const (
+	TYPE_INT = iota
+	TYPE_PTR
+	TYPE_ARRAY
+)
+
+const (
+	SIZE_INT = iota
+	SIZE_PTR
+)
+
+type Type struct {
+	ty        int
+	ptrTo     *Type
+	arraySize int
 }
 
 func (p *Parser) Parse() {
@@ -25,6 +44,48 @@ func (p *Parser) Parse() {
 		p.Codes = append(p.Codes, p.funcDef())
 	}
 	p.Codes = append(p.Codes, nil)
+}
+
+func (p *Parser) checkSize(node *Node) int {
+	p.sizeofArray = []int{}
+	p.doCheckSize(node)
+	res := 4
+	for _, s := range p.sizeofArray {
+		if s == SIZE_PTR {
+			res = 8
+		}
+	}
+	return res
+}
+
+func (p *Parser) doCheckSize(node *Node) {
+	switch node.kind {
+	case ND_ADDR:
+		p.sizeofArray = append(p.sizeofArray, SIZE_PTR)
+		return
+	case ND_NUM:
+		p.sizeofArray = append(p.sizeofArray, SIZE_INT)
+		return
+	case ND_LVAR:
+		l := findLVar(p.inFunc.locals, node.name)
+		if l.ty.ty == TYPE_INT {
+			p.sizeofArray = append(p.sizeofArray, SIZE_INT)
+		} else if l.ty.ty == TYPE_PTR {
+			p.sizeofArray = append(p.sizeofArray, SIZE_PTR)
+		}
+		return
+	case ND_DEREF:
+		p.sizeofArray = append(p.sizeofArray, SIZE_PTR)
+		return
+	}
+
+	if node.lhs != nil {
+		p.doCheckSize(node.lhs)
+	}
+
+	if node.rhs != nil {
+		p.doCheckSize(node.rhs)
+	}
 }
 
 func (p *Parser) SetToken(t *Token) {
@@ -46,7 +107,7 @@ func (p *Parser) consume(op string) bool {
 
 func (p *Parser) expectNumber() int {
 	if p.token.kind != TK_NUM {
-		log.Fatalf("Error! Not a number! Found %v", p.token.kind)
+		log.Fatalf("Error! Not a number! Found %v", p.token)
 	}
 	val := p.token.val
 	p.token = p.token.next
@@ -54,7 +115,7 @@ func (p *Parser) expectNumber() int {
 }
 
 func (p *Parser) expect(op string) {
-	if p.token.chr != op || p.token.kind != TK_RESERVED {
+	if p.token.chr != op {
 		log.Fatalf("Unexpected Token, expecting %s, found %v", op, p.token)
 	}
 	p.token = p.token.next
@@ -111,11 +172,11 @@ func (p *Parser) primary() *Node {
 			//変数
 			l := findLVar(p.inFunc.locals, t.chr)
 			n := newNode(ND_LVAR, nil, nil)
-
+			n.name = t.chr
 			if l != nil {
 				n.offset = l.offset
 			} else {
-				log.Fatal("Variable doesn't exist.")
+				log.Fatalf("Variable doesn't exist. Found %v", p.token)
 			}
 			return n
 		}
@@ -127,19 +188,20 @@ func (p *Parser) primary() *Node {
 }
 
 func (p *Parser) unary() *Node {
+	if p.token.kind == TK_SIZEOF {
+		p.token = p.token.next
+		n := p.unary()
+		size := p.checkSize(n)
+		return newNodeNum(size)
+	}
+
 	if p.consume("+") {
 		return p.primary()
-	}
-
-	if p.consume("-") {
+	} else if p.consume("-") {
 		return newNode(ND_SUB, newNodeNum(0), p.primary())
-	}
-
-	if p.consume("&") {
+	} else if p.consume("&") {
 		return newNode(ND_ADDR, p.unary(), nil)
-	}
-
-	if p.consume("*") {
+	} else if p.consume("*") {
 		return newNode(ND_DEREF, p.unary(), nil)
 	}
 	return p.primary()
@@ -203,20 +265,50 @@ func (p *Parser) add() *Node {
 
 func (p *Parser) stmt() *Node {
 	n := &Node{}
-	if p.consume("int") {
-		t := p.consumeIdent()
+	switch p.token.kind {
+	case TK_INT:
+		p.expect("int")
 		v := new(LVar)
+		t := p.consumeAllDeref()
+		ident := p.consumeIdent()
 		v.next = p.inFunc.locals
-		v.name = t.chr
-		v.offset = p.inFunc.locals.offset + 8
+		v.name = ident.chr
+
+		//型によってoffsetは異なる
+		offset := 4
+
+		//配列
+		if p.consume("[") {
+			offset = 4
+			v.ty = new(Type)
+			length := p.expectNumber()
+			v.ty.arraySize = length
+			v.ty.ty = TYPE_ARRAY
+			v.ty.ptrTo = t
+			offset = length * offset
+			v.ty.arraySize = length
+			p.expect("]")
+		} else {
+			offset = 4
+			if t.ty == TYPE_PTR {
+				offset = 8
+			}
+			v.ty = t
+		}
+		v.offset = p.inFunc.locals.offset + offset
+		n.kind = ND_VAR_DEF
+
 		p.inFunc.locals = v
 		p.expect(";")
-	} else if p.consume("return") {
+		return n
+	case TK_RETURN:
+		p.expect("return")
 		n = newNode(ND_RETURN, nil, nil)
 		n.lhs = p.expr()
 		p.expect(";")
 		return n
-	} else if p.consume("if") {
+	case TK_IF:
+		p.expect("if")
 		p.expect("(")
 		n = newNode(ND_IF, nil, nil)
 		n.lhs = p.expr()
@@ -232,14 +324,16 @@ func (p *Parser) stmt() *Node {
 			n.rhs = ifStmt
 		}
 		return n
-	} else if p.consume("while") {
+	case TK_WHILE:
+		p.expect("while")
 		p.expect("(")
 		n = newNode(ND_WHILE, nil, nil)
 		n.lhs = p.expr()
 		p.expect(")")
 		n.rhs = p.stmt()
 		return n
-	} else if p.consume("for") {
+	case TK_FOR:
+		p.expect("for")
 		p.expect("(")
 		n = newNode(ND_FOR, nil, nil)
 		if p.token.chr != ";" {
@@ -258,7 +352,9 @@ func (p *Parser) stmt() *Node {
 		p.expect(")")
 		n.rhs = p.stmt()
 		return n
-	} else if p.consume("{") {
+	}
+
+	if p.consume("{") {
 		n = newNode(ND_BLOCK, nil, nil)
 		n.stmts = []*Node{}
 		for {
@@ -300,10 +396,11 @@ func findLVar(vars *LVar, name string) *LVar {
 
 func (p *Parser) funcDef() *Node {
 	if p.consume("int") {
+		n := newNode(ND_FUNC_DEF, nil, nil)
+		n.funcTy = p.consumeAllDeref()
 		t := p.consumeIdent()
 		if t != nil {
 			if p.consume("(") {
-				n := newNode(ND_FUNC_DEF, nil, nil)
 				n.name = t.chr
 				n.locals = &LVar{}
 				n.locals.offset = 0
@@ -313,9 +410,17 @@ func (p *Parser) funcDef() *Node {
 					for {
 						if p.consume("int") {
 							v := new(LVar)
+							v.ty = p.consumeAllDeref()
 							v.next = p.inFunc.locals
 							v.name = p.token.chr
-							v.offset = p.inFunc.locals.offset + 8
+
+							//型によってオフセットは異なる
+							offset := 4
+							if v.ty.ty == TYPE_PTR {
+								offset = 8
+							}
+
+							v.offset = p.inFunc.locals.offset + offset
 							p.inFunc.locals = v
 							p.token = p.token.next
 							i += 1
@@ -336,4 +441,20 @@ func (p *Parser) funcDef() *Node {
 	}
 	log.Fatal("It is not a function")
 	return nil
+}
+
+func (p *Parser) consumeAllDeref() *Type {
+	intTy := new(Type)
+	intTy.ty = TYPE_INT
+	for {
+		if p.consume("*") {
+			ty := new(Type)
+			ty.ptrTo = intTy
+			ty.ty = TYPE_PTR
+			intTy = ty
+		} else {
+			break
+		}
+	}
+	return intTy
 }

@@ -10,6 +10,33 @@ import (
 type Compiler struct {
 	ids    []int
 	labels []string
+	inFunc *Node
+}
+
+func widthCheck(v *LVar) int {
+	w := 0
+	if v != nil {
+		switch v.ty.ty {
+		case TYPE_PTR:
+			//64bitの場合は w = 8、32bitの場合はw = 4
+			t := v.ty.ptrTo.ty
+			if t == TYPE_PTR {
+				w = 8
+			} else if t == TYPE_INT {
+				w = 4
+			}
+		case TYPE_INT:
+			w = 1
+		case TYPE_ARRAY:
+			t := v.ty.ptrTo.ty
+			if t == TYPE_PTR {
+				w = 8
+			} else if t == TYPE_INT {
+				w = 4
+			}
+		}
+	}
+	return w
 }
 
 func (c *Compiler) updateId(idx int) string {
@@ -28,9 +55,15 @@ func (c *Compiler) Compile(node *Node) {
 	c.gen(node)
 }
 
-func genLval(node *Node) {
-	if node.kind != ND_LVAR {
+func (c *Compiler) genLval(node *Node) {
+	if !(node.kind == ND_LVAR || node.kind == ND_DEREF) {
 		log.Fatal("代入の左辺値が変数でない")
+	}
+
+	//参照外しの結果が代入されるアドレスとなるとき(*p = 3　など)
+	if node.kind == ND_DEREF {
+		c.gen(node.lhs)
+		return
 	}
 
 	//以下で変数のアドレスを取得してスタックに積む。ND_LVAR・ND_ASSIGNで利用
@@ -39,12 +72,29 @@ func genLval(node *Node) {
 	logger.Logln("  push rax")
 }
 
+func prologue(node *Node) {
+	logger.Logln(fmt.Sprintf("%s:", node.name))
+	logger.Logln("  push rbp")
+	logger.Logln("  mov rbp, rsp")
+	// 変数の領域を確保する
+	logger.Logln(fmt.Sprintf("  sub rsp, %d", node.locals.offset))
+}
+
+func epilogueReturn() {
+	logger.Logln("  pop rax")
+	logger.Logln("  mov rsp, rbp")
+	logger.Logln("  pop rbp")
+	logger.Logln("  ret")
+}
+
 func (c *Compiler) gen(node *Node) {
 	ELSE := 2
 	END := 1
 	BEGIN := 0
 	CALL_REGS := []string{"r9", "r8", "rcx", "rdx", "rsi", "rdi"}
-
+	if node.kind == ND_VAR_DEF {
+		return
+	}
 	if node.kind == ND_FUNC {
 		args := node.args
 		if args != nil {
@@ -80,12 +130,8 @@ func (c *Compiler) gen(node *Node) {
 		logger.Logln("  push rax")
 		return
 	} else if node.kind == ND_FUNC_DEF {
-		// プロローグ
-		logger.Logln(fmt.Sprintf("%s:", node.name))
-		logger.Logln("  push rbp")
-		logger.Logln("  mov rbp, rsp")
-		// 変数26個分の領域を確保する
-		logger.Logln(fmt.Sprintf("  sub rsp, %d", 8*26))
+		c.inFunc = node
+		prologue(node)
 
 		if node.argNum != 0 {
 			l := len(CALL_REGS)
@@ -103,11 +149,7 @@ func (c *Compiler) gen(node *Node) {
 		}
 
 		c.gen(node.lhs)
-		//エピローグ
-		logger.Logln("  pop rax")
-		logger.Logln("  mov rsp, rbp")
-		logger.Logln("  pop rbp")
-		logger.Logln("  ret")
+		//epilogueReturn()
 		return
 	}
 
@@ -160,15 +202,19 @@ func (c *Compiler) gen(node *Node) {
 		return
 	case ND_RETURN:
 		c.gen(node.lhs)
-		logger.Logln("  pop rax")
-		logger.Logln("  mov rsp, rbp")
-		logger.Logln("  pop rbp")
-		logger.Logln("  ret")
+		epilogueReturn()
 		return
 	case ND_BLOCK:
 		for _, s := range node.stmts {
+			if s.kind == ND_VAR_DEF {
+				continue
+			}
 			c.gen(s)
-			logger.Logln("  pop rax")
+
+			//returnの時は余計
+			if !(s.kind == ND_RETURN) {
+				logger.Logln("  pop rax")
+			}
 		}
 		return
 	}
@@ -179,14 +225,22 @@ func (c *Compiler) gen(node *Node) {
 		logger.Logln(fmt.Sprintf("  push %d", node.val))
 		return
 	case ND_LVAR:
-		//アドレスから値を取得して再代入
-		genLval(node)
+		//アドレスをスタックトップに
+		c.genLval(node)
+
+		l := findLVar(c.inFunc.locals, node.name)
+		//配列ならアドレスを返す
+		if l.ty.ty == TYPE_ARRAY {
+			return
+		}
+
+		//アドレスから値を代入
 		logger.Logln("  pop rax")
 		logger.Logln("  mov rax, [rax]")
 		logger.Logln("  push rax")
 		return
 	case ND_ASSIGN:
-		genLval(node.lhs)
+		c.genLval(node.lhs)
 		c.gen(node.rhs)
 		logger.Logln("  pop rdi")
 		logger.Logln("  pop rax")
@@ -194,7 +248,7 @@ func (c *Compiler) gen(node *Node) {
 		logger.Logln("  push rdi")
 		return
 	case ND_ADDR:
-		genLval(node.lhs)
+		c.genLval(node.lhs)
 		return
 	case ND_DEREF:
 		c.gen(node.lhs)
@@ -203,7 +257,16 @@ func (c *Compiler) gen(node *Node) {
 		logger.Logln("  push rax")
 		return
 	}
-
+	//ポインタの加減算
+	if node.kind == ND_ADD || node.kind == ND_SUB {
+		if node.lhs.kind == ND_LVAR && node.rhs.kind == ND_NUM {
+			v := findLVar(c.inFunc.locals, node.lhs.name)
+			node.rhs.val *= widthCheck(v)
+		} else if node.lhs.kind == ND_NUM && node.rhs.kind == ND_LVAR {
+			v := findLVar(c.inFunc.locals, node.rhs.name)
+			node.lhs.val *= widthCheck(v)
+		}
+	}
 	c.gen(node.lhs)
 	c.gen(node.rhs)
 
