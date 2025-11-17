@@ -178,7 +178,18 @@ func (p *Parser) primary() *Node {
 			} else {
 				log.Fatalf("Variable doesn't exist. Found %v", p.token)
 			}
-			return n
+
+			//配列
+			if p.consume("[") {
+				val := p.expectNumber()
+				nNum := newNodeNum(val)
+				nArr := newNode(ND_DEREF, newNode(ND_ADD, n, nNum), nil)
+				p.expect("]")
+				return nArr
+			} else {
+				return n
+			}
+
 		}
 	}
 
