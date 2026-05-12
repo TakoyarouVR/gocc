@@ -1,5 +1,9 @@
 package compiler
 
+import (
+	"fmt"
+)
+
 type Parser struct {
 	FileName string
 	token       *Token
@@ -104,7 +108,7 @@ func (p *Parser) consume(op string) bool {
 
 func (p *Parser) expectNumber() int {
 	if p.token.kind != TK_NUM {
-		logger.LogError("Error! Not a number!", p)
+		LogError("Error! Not a number!", p)
 	}
 	val := p.token.val
 	p.token = p.token.next
@@ -113,7 +117,7 @@ func (p *Parser) expectNumber() int {
 
 func (p *Parser) expect(op string) {
 	if p.token.chr != op {
-		logger.LogError(fmt.Sprintf("Unexpected Token, expecting %s, found %v", op, p.token), p)
+		LogError(fmt.Sprintf("Unexpected Token, expecting %s, found %v", op, p.token), p)
 	}
 	p.token = p.token.next
 }
@@ -173,7 +177,7 @@ func (p *Parser) primary() *Node {
 			if l != nil {
 				n.offset = l.offset
 			} else {
-				logger.LogError("Variable doesn't exist.", p)
+				LogError("Variable doesn't exist.", p)
 			}
 
 			//配列
@@ -436,7 +440,7 @@ func (p *Parser) funcDef() *Node {
 								break
 							}
 						} else {
-							logger.LogError("It is invalid arg", p.token)
+							LogError("It is invalid arg", p)
 						}
 					}
 					p.expect(")")
@@ -447,7 +451,7 @@ func (p *Parser) funcDef() *Node {
 			}
 		}
 	}
-	logger.LogError("It is not a function", p)
+	LogError("It is not a function", p)
 	return nil
 }
 

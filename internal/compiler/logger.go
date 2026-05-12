@@ -1,10 +1,8 @@
-package logger
+package compiler
 
 import (
 	"fmt"
 	"log"
-	"github.com/TakoyarouVR/gocc/internal/parser"
-
 )
 
 func LogError(c string, p *Parser) {

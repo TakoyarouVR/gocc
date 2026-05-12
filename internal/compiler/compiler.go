@@ -2,9 +2,7 @@ package compiler
 
 import (
 	"fmt"
-	"log"
-
-	"github.com/TakoyarouVR/gocc/internal/logger"
+	"github.com/TakoyarouVR/gocc/internal/writer"
 )
 
 type Compiler struct {
@@ -57,7 +55,7 @@ func (c *Compiler) Compile(node *Node) {
 
 func (c *Compiler) genLval(node *Node) {
 	if !(node.kind == ND_LVAR || node.kind == ND_DEREF) {
-		loogger.LogError("代入の左辺値が変数でない")
+		LogError("代入の左辺値が変数でない", nil)
 	}
 
 	//参照外しの結果が代入されるアドレスとなるとき(*p = 3　など)
@@ -67,24 +65,24 @@ func (c *Compiler) genLval(node *Node) {
 	}
 
 	//以下で変数のアドレスを取得してスタックに積む。ND_LVAR・ND_ASSIGNで利用
-	logger.Logln("  mov rax, rbp")
-	logger.Logln(fmt.Sprintf("  sub rax, %d", node.offset))
-	logger.Logln("  push rax")
+	writer.Writeln("  mov rax, rbp")
+	writer.Writeln(fmt.Sprintf("  sub rax, %d", node.offset))
+	writer.Writeln("  push rax")
 }
 
 func prologue(node *Node) {
-	logger.Logln(fmt.Sprintf("%s:", node.name))
-	logger.Logln("  push rbp")
-	logger.Logln("  mov rbp, rsp")
+	writer.Writeln(fmt.Sprintf("%s:", node.name))
+	writer.Writeln("  push rbp")
+	writer.Writeln("  mov rbp, rsp")
 	// 変数の領域を確保する
-	logger.Logln(fmt.Sprintf("  sub rsp, %d", node.locals.offset))
+	writer.Writeln(fmt.Sprintf("  sub rsp, %d", node.locals.offset))
 }
 
 func epilogueReturn() {
-	logger.Logln("  pop rax")
-	logger.Logln("  mov rsp, rbp")
-	logger.Logln("  pop rbp")
-	logger.Logln("  ret")
+	writer.Writeln("  pop rax")
+	writer.Writeln("  mov rsp, rbp")
+	writer.Writeln("  pop rbp")
+	writer.Writeln("  ret")
 }
 
 func (c *Compiler) gen(node *Node) {
@@ -112,22 +110,22 @@ func (c *Compiler) gen(node *Node) {
 			l := len(CALL_REGS)
 			for i, r := range CALL_REGS {
 				if args[l-i-1] != nil {
-					logger.Logln(fmt.Sprintf("  pop %s", r))
+					writer.Writeln(fmt.Sprintf("  pop %s", r))
 				}
 			}
 		}
 
-		logger.Logln("  push rbp")
-		logger.Logln("  mov rbp, rsp")
+		writer.Writeln("  push rbp")
+		writer.Writeln("  mov rbp, rsp")
 
 		//16byte境界にRSPをalign
-		logger.Logln("  and rsp, -16")
-		logger.Logln("  sub rsp, 32")
+		writer.Writeln("  and rsp, -16")
+		writer.Writeln("  sub rsp, 32")
 
-		logger.Logln(fmt.Sprintf("  call %s", node.name))
-		logger.Logln("  mov rsp, rbp")
-		logger.Logln("  pop rbp")
-		logger.Logln("  push rax")
+		writer.Writeln(fmt.Sprintf("  call %s", node.name))
+		writer.Writeln("  mov rsp, rbp")
+		writer.Writeln("  pop rbp")
+		writer.Writeln("  push rax")
 		return
 	} else if node.kind == ND_FUNC_DEF {
 		c.inFunc = node
@@ -138,9 +136,9 @@ func (c *Compiler) gen(node *Node) {
 			i := 0
 			for {
 				if i < node.argNum {
-					logger.Logln("  mov rax, rbp")
-					logger.Logln(fmt.Sprintf("  sub rax, %d", (i+1)*8))
-					logger.Logln(fmt.Sprintf("  mov [rax], %s", CALL_REGS[l-i-1]))
+					writer.Writeln("  mov rax, rbp")
+					writer.Writeln(fmt.Sprintf("  sub rax, %d", (i+1)*8))
+					writer.Writeln(fmt.Sprintf("  mov [rax], %s", CALL_REGS[l-i-1]))
 					i += 1
 				} else {
 					break
@@ -156,49 +154,49 @@ func (c *Compiler) gen(node *Node) {
 	switch node.kind {
 	case ND_IF:
 		c.gen(node.lhs)
-		logger.Logln("  pop rax")
-		logger.Logln("  cmp rax, 0")
+		writer.Writeln("  pop rax")
+		writer.Writeln("  cmp rax, 0")
 		if node.rhs.kind == ND_ELSE {
 			elseId := c.updateId(ELSE)
-			logger.Logln(fmt.Sprintf("  je %s", elseId))
+			writer.Writeln(fmt.Sprintf("  je %s", elseId))
 			c.gen(node.rhs.lhs)
 			endId := c.updateId(END)
-			logger.Logln(fmt.Sprintf("  jmp %s", endId))
-			logger.Logln(elseId + ":")
+			writer.Writeln(fmt.Sprintf("  jmp %s", endId))
+			writer.Writeln(elseId + ":")
 			c.gen(node.rhs.rhs)
-			logger.Logln(endId + ":")
+			writer.Writeln(endId + ":")
 		} else {
 			endId := c.updateId(END)
-			logger.Logln(fmt.Sprintf("  je %s", endId))
+			writer.Writeln(fmt.Sprintf("  je %s", endId))
 			c.gen(node.rhs)
-			logger.Logln(endId + ":")
+			writer.Writeln(endId + ":")
 		}
 		return
 	case ND_WHILE:
 		beginId := c.updateId(BEGIN)
 		endId := c.updateId(END)
-		logger.Logln(beginId + ":")
+		writer.Writeln(beginId + ":")
 		c.gen(node.lhs)
-		logger.Logln("  pop rax")
-		logger.Logln("  cmp rax, 0")
-		logger.Logln(fmt.Sprintf("  je %s", endId))
+		writer.Writeln("  pop rax")
+		writer.Writeln("  cmp rax, 0")
+		writer.Writeln(fmt.Sprintf("  je %s", endId))
 		c.gen(node.rhs)
-		logger.Logln(fmt.Sprintf("  jmp %s", beginId))
-		logger.Logln(endId + ":")
+		writer.Writeln(fmt.Sprintf("  jmp %s", beginId))
+		writer.Writeln(endId + ":")
 		return
 	case ND_FOR:
 		c.gen(node.forInit)
 		beginId := c.updateId(BEGIN)
 		endId := c.updateId(END)
-		logger.Logln(beginId + ":")
+		writer.Writeln(beginId + ":")
 		c.gen(node.lhs)
-		logger.Logln("  pop rax")
-		logger.Logln("  cmp rax, 0")
-		logger.Logln(fmt.Sprintf("  je %s", endId))
+		writer.Writeln("  pop rax")
+		writer.Writeln("  cmp rax, 0")
+		writer.Writeln(fmt.Sprintf("  je %s", endId))
 		c.gen(node.rhs)
 		c.gen(node.forUpdate)
-		logger.Logln(fmt.Sprintf("  jmp %s", beginId))
-		logger.Logln(endId + ":")
+		writer.Writeln(fmt.Sprintf("  jmp %s", beginId))
+		writer.Writeln(endId + ":")
 		return
 	case ND_RETURN:
 		c.gen(node.lhs)
@@ -213,7 +211,7 @@ func (c *Compiler) gen(node *Node) {
 
 			//returnの時は余計
 			if !(s.kind == ND_RETURN) {
-				logger.Logln("  pop rax")
+				writer.Writeln("  pop rax")
 			}
 		}
 		return
@@ -222,7 +220,7 @@ func (c *Compiler) gen(node *Node) {
 	//数字、変数、代入、参照、参照外し
 	switch node.kind {
 	case ND_NUM:
-		logger.Logln(fmt.Sprintf("  push %d", node.val))
+		writer.Writeln(fmt.Sprintf("  push %d", node.val))
 		return
 	case ND_LVAR:
 		//アドレスをスタックトップに
@@ -235,26 +233,26 @@ func (c *Compiler) gen(node *Node) {
 		}
 
 		//アドレスから値を代入
-		logger.Logln("  pop rax")
-		logger.Logln("  mov rax, [rax]")
-		logger.Logln("  push rax")
+		writer.Writeln("  pop rax")
+		writer.Writeln("  mov rax, [rax]")
+		writer.Writeln("  push rax")
 		return
 	case ND_ASSIGN:
 		c.genLval(node.lhs)
 		c.gen(node.rhs)
-		logger.Logln("  pop rdi")
-		logger.Logln("  pop rax")
-		logger.Logln("  mov [rax], rdi")
-		logger.Logln("  push rdi")
+		writer.Writeln("  pop rdi")
+		writer.Writeln("  pop rax")
+		writer.Writeln("  mov [rax], rdi")
+		writer.Writeln("  push rdi")
 		return
 	case ND_ADDR:
 		c.genLval(node.lhs)
 		return
 	case ND_DEREF:
 		c.gen(node.lhs)
-		logger.Logln("  pop rax")
-		logger.Logln("  mov rax, [rax]")
-		logger.Logln("  push rax")
+		writer.Writeln("  pop rax")
+		writer.Writeln("  mov rax, [rax]")
+		writer.Writeln("  push rax")
 		return
 	}
 	//ポインタの加減算
@@ -270,39 +268,39 @@ func (c *Compiler) gen(node *Node) {
 	c.gen(node.lhs)
 	c.gen(node.rhs)
 
-	logger.Logln("  pop rdi")
-	logger.Logln("  pop rax")
+	writer.Writeln("  pop rdi")
+	writer.Writeln("  pop rax")
 
 	//算術
 	switch node.kind {
 	case ND_ADD:
-		logger.Logln("  add rax, rdi")
+		writer.Writeln("  add rax, rdi")
 	case ND_SUB:
-		logger.Logln("  sub rax, rdi")
+		writer.Writeln("  sub rax, rdi")
 	case ND_MUL:
-		logger.Logln("  imul rax, rdi")
+		writer.Writeln("  imul rax, rdi")
 	case ND_DIV:
-		logger.Logln("  cqo")
-		logger.Logln("  idiv rdi")
+		writer.Writeln("  cqo")
+		writer.Writeln("  idiv rdi")
 	case ND_EQ:
-		logger.Logln("  cmp rax, rdi")
-		logger.Logln("  sete al")
-		logger.Logln("  movzx rax, al")
+		writer.Writeln("  cmp rax, rdi")
+		writer.Writeln("  sete al")
+		writer.Writeln("  movzx rax, al")
 	case ND_NEQ:
-		logger.Logln("  cmp rax, rdi")
-		logger.Logln("  setne al")
-		logger.Logln("  movzx rax, al")
+		writer.Writeln("  cmp rax, rdi")
+		writer.Writeln("  setne al")
+		writer.Writeln("  movzx rax, al")
 	case ND_LT:
-		logger.Logln("  cmp rax, rdi")
-		logger.Logln("  setl al")
-		logger.Logln("  movzx rax, al")
+		writer.Writeln("  cmp rax, rdi")
+		writer.Writeln("  setl al")
+		writer.Writeln("  movzx rax, al")
 	case ND_LTE:
-		logger.Logln("  cmp rax, rdi")
-		logger.Logln("  setle al")
-		logger.Logln("  movzx rax, al")
+		writer.Writeln("  cmp rax, rdi")
+		writer.Writeln("  setle al")
+		writer.Writeln("  movzx rax, al")
 	default:
 		panic("Unexpected node kind")
 	}
 
-	logger.Logln("  push rax")
+	writer.Writeln("  push rax")
 }

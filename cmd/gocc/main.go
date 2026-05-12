@@ -47,7 +47,9 @@ func main() {
 		code := string(bytes)
 
 		parser := new(compiler.Parser)
-		parser.FileName = strings.Split(filePath, "/")[-1]
+		path := strings.Split(filePath, "/")
+		fileName := path[len(path)-1]
+		parser.FileName = fileName
 		parser.SetToken(compiler.Tokenize(code))
 		parser.Parse()
 
