@@ -57,7 +57,7 @@ func (c *Compiler) Compile(node *Node) {
 
 func (c *Compiler) genLval(node *Node) {
 	if !(node.kind == ND_LVAR || node.kind == ND_DEREF) {
-		log.Fatal("代入の左辺値が変数でない")
+		loogger.LogError("代入の左辺値が変数でない")
 	}
 
 	//参照外しの結果が代入されるアドレスとなるとき(*p = 3　など)

@@ -5,40 +5,68 @@ import (
 	"log"
 	"os"
 	"strings"
+	"path/filepath"
 
 	"github.com/TakoyarouVR/gocc/internal/compiler"
-	"github.com/TakoyarouVR/gocc/internal/logger"
+	"github.com/TakoyarouVR/gocc/internal/writer"
 )
+// listFilesは指定ディレクトリ内のファイルパスを再帰的に取得する関数です
+func listFiles(dir string) ([]string, error) {
+	var files []string
+	// Walk関数を使い、ディレクトリ全体を巡回
+	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			// エラーが発生した場合はエラーを返す
+			return err
+		}
+		// ディレクトリでなければファイルとして追加
+		if !info.IsDir() {
+			if !strings.HasSuffix(path, ".c") && !strings.HasSuffix(path, ".s") {
+				files = append(files, path)
+			}
+		}
+		return err
+	})
+	return files, err
+}
 
 func main() {
-	if len(os.Args) != 2 {
-		log.Fatal("Invalid arg num")
-	}
-
-	bytes, err := os.ReadFile(os.Args[1])
+	baseDir := "/home/takoyarou/gocc/input"
+	fileList, err := listFiles(baseDir)
 	if err != nil {
 		log.Fatal(err)
+		return
 	}
-	code := string(bytes)
 
-	parser := new(compiler.Parser)
-	parser.SetToken(compiler.Tokenize(code))
-	parser.Parse()
-
-	// アセンブリの前半部分を出力
-	logger.Logln(".intel_syntax noprefix")
-	logger.Logln(".globl main")
-
-	compiler := new(compiler.Compiler)
-	for _, c := range parser.Codes {
-		if c != nil {
-			compiler.Compile(c)
-		} else {
-			break
+	for _, filePath := range fileList {
+		bytes, err := os.ReadFile(filePath)
+		if err != nil {
+			log.Fatal(err)
+			return
 		}
-	}
+		code := string(bytes)
 
-	f := strings.Split(os.Args[1], "\\")
-	name := fmt.Sprintf("output/%v.s", f[len(f)-1])
-	logger.Save(name)
+		parser := new(compiler.Parser)
+		parser.FileName = strings.Split(filePath, "/")[-1]
+		parser.SetToken(compiler.Tokenize(code))
+		parser.Parse()
+
+		// アセンブリの前半部分を出力
+		writer.Writeln(".intel_syntax noprefix")
+		writer.Writeln(".globl main")
+
+		compiler := new(compiler.Compiler)
+		for _, c := range parser.Codes {
+			if c != nil {
+				compiler.Compile(c)
+			} else {
+				break
+			}
+		}
+
+		f := strings.Split(os.Args[1], "/")
+		name := fmt.Sprintf("out/%v.s", f[len(f)-1])
+		writer.Save(name)
+		writer.Clear()	
+	}
 }
