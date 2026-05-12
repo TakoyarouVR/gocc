@@ -9,12 +9,10 @@
             "type": "go",
             "request": "launch",
             "mode": "auto",
-            "program": "${workspaceFolder}\\cmd\\gocc",
+            "program": "${workspaceFolder}/cmd/gocc",
             "args": [
-                "C:\\Users\\kou11\\OneDrive\\デスクトップ\\gocc\\input\\array\\array1",
+                "/home/takoyarou/gocc/input/array/array1",
             ]
         }
-
-
     ]
 }
