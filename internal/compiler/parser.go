@@ -48,6 +48,18 @@ func (p *Parser) Parse() {
 }
 
 func (p *Parser) checkSize(node *Node) int {
+	//sizeof(配列変数)は配列全体のバイト数を返す(要素幅は決め打ちで4byteのint配列のみ考慮)
+	if node.kind == ND_LVAR {
+		l := findLVar(p.inFunc.locals, node.name)
+		if l != nil && l.ty.ty == TYPE_ARRAY {
+			elemWidth := 4
+			if l.ty.ptrTo.ty == TYPE_PTR {
+				elemWidth = 8
+			}
+			return l.ty.arraySize * elemWidth
+		}
+	}
+
 	p.sizeofArray = []int{}
 	p.doCheckSize(node)
 	res := 4
@@ -159,6 +171,9 @@ func (p *Parser) primary() *Node {
 				n.args = args
 
 				for {
+					if i >= 6 {
+						LogError("7個以上の引数はサポートされていません", p)
+					}
 					a := p.expr()
 					n.args[i] = a
 					i += 1
@@ -301,10 +316,8 @@ func (p *Parser) stmt() *Node {
 			v.ty.arraySize = length
 			p.expect("]")
 		} else {
-			offset = 4
-			if t.ty == TYPE_PTR {
-				offset = 8
-			}
+			//store/loadは常に64bitレジスタで行うため、スカラー変数のoffsetは常に8byte刻みにする
+			offset = 8
 			v.ty = t
 		}
 		v.offset = p.inFunc.locals.offset + offset
@@ -420,19 +433,17 @@ func (p *Parser) funcDef() *Node {
 				i := 0
 				if !(p.consume(")")) {
 					for {
+						if i >= 6 {
+							LogError("7個以上の引数はサポートされていません", p)
+						}
 						if p.consume("int") {
 							v := new(LVar)
 							v.ty = p.consumeAllDeref()
 							v.next = p.inFunc.locals
 							v.name = p.token.chr
 
-							//型によってオフセットは異なる
-							offset := 4
-							if v.ty.ty == TYPE_PTR {
-								offset = 8
-							}
-
-							v.offset = p.inFunc.locals.offset + offset
+							//store/loadは常に64bitレジスタで行うため、offsetは常に8byte刻みにする
+							v.offset = p.inFunc.locals.offset + 8
 							p.inFunc.locals = v
 							p.token = p.token.next
 							i += 1

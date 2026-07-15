@@ -1,7 +1,6 @@
 package compiler
 
 import (
-	"log"
 	"strconv"
 	"unicode"
 )
@@ -50,17 +49,13 @@ func Tokenize(content string) *Token {
 		r := rune(content[i])
 		//数
 		if unicode.IsDigit(r) {
-			k := 2
-			for {
-				if contains_non_digit(content[i : i+k]) {
-					cur = newToken(TK_NUM, cur, "")
-					cur.val, _ = strconv.Atoi(string(content[i : i+k-1]))
-					i += (k - 1)
-					break
-				} else {
-					k += 1
-				}
+			k := 1
+			for i+k < len(content) && !contains_non_digit(string(content[i+k])) {
+				k += 1
 			}
+			cur = newToken(TK_NUM, cur, "")
+			cur.val, _ = strconv.Atoi(content[i : i+k])
+			i += k
 			continue
 		}
 
@@ -76,50 +71,50 @@ func Tokenize(content string) *Token {
 			continue
 		}
 
-		if i+len(RETURN) < len(content) {
-			if content[i:i+len(RETURN)] == RETURN && !contains_token_letter(content[i+len(RETURN)]) {
+		if i+len(RETURN) <= len(content) && content[i:i+len(RETURN)] == RETURN {
+			if i+len(RETURN) == len(content) || !contains_token_letter(content[i+len(RETURN)]) {
 				cur = newToken(TK_RETURN, cur, RETURN)
 				i += len(RETURN)
 				continue
 			}
 		}
-		if i+len(IF) < len(content) {
-			if content[i:i+len(IF)] == IF {
+		if i+len(IF) <= len(content) && content[i:i+len(IF)] == IF {
+			if i+len(IF) == len(content) || !contains_token_letter(content[i+len(IF)]) {
 				cur = newToken(TK_IF, cur, IF)
 				i += len(IF)
 				continue
 			}
 		}
-		if i+len(ELSE) < len(content) {
-			if content[i:i+len(ELSE)] == ELSE {
+		if i+len(ELSE) <= len(content) && content[i:i+len(ELSE)] == ELSE {
+			if i+len(ELSE) == len(content) || !contains_token_letter(content[i+len(ELSE)]) {
 				cur = newToken(TK_ELSE, cur, ELSE)
 				i += len(ELSE)
 				continue
 			}
 		}
-		if i+len(WHILE) < len(content) {
-			if content[i:i+len(WHILE)] == WHILE {
+		if i+len(WHILE) <= len(content) && content[i:i+len(WHILE)] == WHILE {
+			if i+len(WHILE) == len(content) || !contains_token_letter(content[i+len(WHILE)]) {
 				cur = newToken(TK_WHILE, cur, WHILE)
 				i += len(WHILE)
 				continue
 			}
 		}
-		if i+len(FOR) < len(content) {
-			if content[i:i+len(FOR)] == FOR {
+		if i+len(FOR) <= len(content) && content[i:i+len(FOR)] == FOR {
+			if i+len(FOR) == len(content) || !contains_token_letter(content[i+len(FOR)]) {
 				cur = newToken(TK_FOR, cur, FOR)
 				i += len(FOR)
 				continue
 			}
 		}
-		if i+len(SIZEOF) < len(content) {
-			if content[i:i+len(SIZEOF)] == SIZEOF {
+		if i+len(SIZEOF) <= len(content) && content[i:i+len(SIZEOF)] == SIZEOF {
+			if i+len(SIZEOF) == len(content) || !contains_token_letter(content[i+len(SIZEOF)]) {
 				cur = newToken(TK_SIZEOF, cur, SIZEOF)
 				i += len(SIZEOF)
 				continue
 			}
 		}
-		if i+len(INT) < len(content) {
-			if content[i:i+len(INT)] == INT {
+		if i+len(INT) <= len(content) && content[i:i+len(INT)] == INT {
+			if i+len(INT) == len(content) || !contains_token_letter(content[i+len(INT)]) {
 				cur = newToken(TK_INT, cur, INT)
 				i += len(INT)
 				continue
@@ -144,20 +139,11 @@ func Tokenize(content string) *Token {
 		//変数
 		if !foundReserved {
 			k := 1
-			for {
-				a := content[i+k-1]
-				if !contains_token_letter(a) {
-					cur = newToken(TK_IDENT, cur, content[i:i+k-1])
-					i += (k - 1)
-					break
-				} else {
-					if k >= 15 {
-						log.Fatal("Too long var name or not found")
-						break
-					}
-					k += 1
-				}
+			for i+k < len(content) && contains_token_letter(content[i+k]) {
+				k += 1
 			}
+			cur = newToken(TK_IDENT, cur, content[i:i+k])
+			i += k
 		}
 
 	}

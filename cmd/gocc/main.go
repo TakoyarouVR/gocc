@@ -19,9 +19,9 @@ func listFiles(dir string) ([]string, error) {
 			// エラーが発生した場合はエラーを返す
 			return err
 		}
-		// ディレクトリでなければファイルとして追加
+		// ディレクトリでなければ、.cファイルのみをコンパイル対象として追加
 		if !info.IsDir() {
-			if !strings.HasSuffix(path, ".c") && !strings.HasSuffix(path, ".s") {
+			if strings.HasSuffix(path, ".c") {
 				files = append(files, path)
 			}
 		}
@@ -31,7 +31,10 @@ func listFiles(dir string) ([]string, error) {
 }
 
 func main() {
-	baseDir := "/home/takoyarou/gocc/input"
+	if len(os.Args) < 2 {
+		log.Fatal("usage: gocc <input-dir>")
+	}
+	baseDir := os.Args[1]
 	fileList, err := listFiles(baseDir)
 	if err != nil {
 		log.Fatal(err)
@@ -66,8 +69,8 @@ func main() {
 			}
 		}
 
-		f := strings.Split(os.Args[1], "/")
-		name := fmt.Sprintf("out/%v.s", f[len(f)-1])
+		base := strings.TrimSuffix(fileName, filepath.Ext(fileName))
+		name := fmt.Sprintf("out/%s.s", base)
 		writer.Save(name)
 		writer.Clear()	
 	}

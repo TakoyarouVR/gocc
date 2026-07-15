@@ -37,6 +37,43 @@ func widthCheck(v *LVar) int {
 	return w
 }
 
+//pointerArithScaleはポインタ演算(ND_ADD/ND_SUB)における要素サイズのスケーリングを判定する。
+//オペランドが定数の場合はその場でnode側の値を書き換えて畳み込み、
+//オペランドが2つとも変数の場合は実行時にスケーリングすべきレジスタ名と倍率を返す(不要ならscaleReg=="")。
+func (c *Compiler) pointerArithScale(node *Node) (scaleReg string, scaleWidth int) {
+	if node.kind != ND_ADD && node.kind != ND_SUB {
+		return "", 0
+	}
+
+	if node.lhs.kind == ND_LVAR && node.rhs.kind == ND_NUM {
+		v := findLVar(c.inFunc.locals, node.lhs.name)
+		node.rhs.val *= widthCheck(v)
+		return "", 0
+	}
+	if node.lhs.kind == ND_NUM && node.rhs.kind == ND_LVAR {
+		v := findLVar(c.inFunc.locals, node.rhs.name)
+		node.lhs.val *= widthCheck(v)
+		return "", 0
+	}
+	if node.lhs.kind == ND_LVAR && node.rhs.kind == ND_LVAR {
+		//ポインタ変数 + 整数変数(添字が定数でない場合)は実行時にスケーリングする
+		lv := findLVar(c.inFunc.locals, node.lhs.name)
+		rv := findLVar(c.inFunc.locals, node.rhs.name)
+		lvIsPtr := lv.ty.ty == TYPE_PTR || lv.ty.ty == TYPE_ARRAY
+		rvIsPtr := rv.ty.ty == TYPE_PTR || rv.ty.ty == TYPE_ARRAY
+		if lvIsPtr && !rvIsPtr {
+			if w := widthCheck(lv); w > 1 {
+				return "rdi", w
+			}
+		} else if rvIsPtr && !lvIsPtr {
+			if w := widthCheck(rv); w > 1 {
+				return "rax", w
+			}
+		}
+	}
+	return "", 0
+}
+
 func (c *Compiler) updateId(idx int) string {
 	s := fmt.Sprintf(".L%s%06d", c.labels[idx], c.ids[idx])
 	c.ids[idx] += 1
@@ -44,12 +81,11 @@ func (c *Compiler) updateId(idx int) string {
 }
 
 func (c *Compiler) Compile(node *Node) {
-	c.ids = make([]int, 3)
-	c.labels = []string{"begin", "end", "else"}
-
-	c.ids[0] = 0
-	c.ids[1] = 0
-	c.ids[2] = 0
+	//複数回Compile()を呼んでも同一ファイル内でラベルが重複しないよう、初回のみ初期化する
+	if c.ids == nil {
+		c.ids = make([]int, 3)
+		c.labels = []string{"begin", "end", "else"}
+	}
 	c.gen(node)
 }
 
@@ -78,11 +114,15 @@ func prologue(node *Node) {
 	writer.Writeln(fmt.Sprintf("  sub rsp, %d", node.locals.offset))
 }
 
-func epilogueReturn() {
-	writer.Writeln("  pop rax")
+func epilogue() {
 	writer.Writeln("  mov rsp, rbp")
 	writer.Writeln("  pop rbp")
 	writer.Writeln("  ret")
+}
+
+func epilogueReturn() {
+	writer.Writeln("  pop rax")
+	epilogue()
 }
 
 func (c *Compiler) gen(node *Node) {
@@ -147,7 +187,8 @@ func (c *Compiler) gen(node *Node) {
 		}
 
 		c.gen(node.lhs)
-		//epilogueReturn()
+		//明示的なreturnが無い場合でも次の関数のコードに落ち込まないようにする
+		epilogue()
 		return
 	}
 
@@ -256,20 +297,15 @@ func (c *Compiler) gen(node *Node) {
 		return
 	}
 	//ポインタの加減算
-	if node.kind == ND_ADD || node.kind == ND_SUB {
-		if node.lhs.kind == ND_LVAR && node.rhs.kind == ND_NUM {
-			v := findLVar(c.inFunc.locals, node.lhs.name)
-			node.rhs.val *= widthCheck(v)
-		} else if node.lhs.kind == ND_NUM && node.rhs.kind == ND_LVAR {
-			v := findLVar(c.inFunc.locals, node.rhs.name)
-			node.lhs.val *= widthCheck(v)
-		}
-	}
+	scaleReg, scaleWidth := c.pointerArithScale(node)
 	c.gen(node.lhs)
 	c.gen(node.rhs)
 
 	writer.Writeln("  pop rdi")
 	writer.Writeln("  pop rax")
+	if scaleReg != "" {
+		writer.Writeln(fmt.Sprintf("  imul %s, %d", scaleReg, scaleWidth))
+	}
 
 	//算術
 	switch node.kind {
