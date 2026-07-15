@@ -3,6 +3,7 @@ int add(int a, int b) {
 }
 
 int main() {
-    int c = add(5, 4);
+    int c;
+    c = add(5, 4);
     return c;
 }
