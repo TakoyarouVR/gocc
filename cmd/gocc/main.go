@@ -70,7 +70,7 @@ func main() {
 		}
 
 		base := strings.TrimSuffix(fileName, filepath.Ext(fileName))
-		name := fmt.Sprintf("out/%s.s", base)
+		name := fmt.Sprintf("out/asm/%s.s", base)
 		writer.Save(name)
 		writer.Clear()	
 	}
